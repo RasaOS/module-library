@@ -1,0 +1,113 @@
+{
+  "$schema": "https://rasa-os.github.io/schema/rasa.schema.v1.json",
+  "contract_version": "1.3.0",
+  "name": "rasa.module.library",
+  "version": "0.1.0",
+  "kind": "module",
+  "aliases": [
+    "module-library"
+  ],
+  "description": "Portable document catalog, mountable into any domain or orchestrator. Catalogs a large personal library of held documents (books, papers, datasets, scans) — designed for the 2000-5000-document Google-Drive case — and MINTS the stable lib-NNNNNN ids the rest of the corpus cites. Second consumer of the module.atlas catalog chassis: one markdown file per WORK under library/docs/<id-block>/lib-NNNNNN.md (FRBR collapsed to two levels — the work in frontmatter, its copies in a `locations:` block sequence), sharded classification-free on the id. Bibliographic metadata (title/authors/year/type/isbn/doi) plus per-copy asset metadata (Drive file_id, url, format, md5, size). The one per-project facet — the controlled `collection` taxonomy — lives in a project-owned .claude/library-canon.md seam and is the single hard-stop (index/export refuse an undeclared collection). Ingest is a pure local transform of a Drive export (rclone lsjson JSONL, or a Sheet/CSV): deterministic stdlib Python, ZERO network, metadata-only at v0.1, dedup by md5 -> ISBN/DOI -> fuzzy work_key (clustered, never auto-merged), idempotent re-runs that never renumber. The library carries NO reliability, NO confidence, and NO bytes: it holds document identity; a trust judgment reaches a document only down the stack (finding -> [S1] -> src-NNNN reliability -> lib-NNNNNN), through the src.locator bridge the proverbs domain already ships. requires.elements[] empty; all sibling coupling soft. Ships zero subject content.",
+  "source": {
+    "repo": "https://github.com/RasaOS/module-library",
+    "branch": "main"
+  },
+  "tier": "Pro",
+  "capabilities": [
+    "library.document-catalog",
+    "library.drive-ingest",
+    "library.dedup",
+    "library.citation-mint",
+    "library.bibliography-export"
+  ],
+  "permissions": [
+    "fs:read",
+    "fs:write",
+    "shell:exec"
+  ],
+  "requires": {
+    "parent_kind": [
+      "domain",
+      "tenant"
+    ]
+  },
+  "rasa": {
+    "role": "L1-mountable-capability",
+    "shape_pattern": "toolkit",
+    "note": "Greenfield module, author-requested (2026-07-18); the SECOND consumer of the catalog pattern rasa.module.atlas established, and the provenance backbone of the corpus. Forked from the atlas catalog engine (file-per-record + id-block sharding + project-owned seam + deterministic converters + merge-on-reimport + INDEX-as-dashboard), extended with the one shape atlas did not need — `locations:` as a block sequence of maps (a work has >=1 copy). Design decisions locked (four-design/two-judge review): (1) lib-NNNNNN and src-NNNN are TWO registries bridged by one directional field, not one and not a subset — when a proverbs src record's source IS a held document it points its existing `locator:` at a lib id; everything cites DOWN (finding -> [S1] -> src -> lib); strictly one-directional, no back-pointer on the lib node (a second join direction is the two-overlapping-registries failure in miniature). (2) The library carries NO reliability / NO confidence / NO bytes — it owns document IDENTITY; reliability is a proverbs (src) property, confidence a research (finding) property. (3) module.catalog base extraction is DEFERRED — requires.elements[] stays empty like every module today; a base edge would be the fleet's first module->module hard dependency and assumes a kernel dep-resolver that is not built; the atlas symbol-level cut table is retained as the extraction blueprint, wired only after the resolver ships (timed to atlas v0.2.0, additive behind a frozen surface). (4) The node is file-per-WORK, FRBR two-level; lib-NNNNNN 6-digit fixed width (decoupled from the volatile Drive file_id so re-upload/move never breaks a citation); the `locations:` block is the one engine extension, shipped behind a green round-trip fixture. (5) Ingest consumes a LOCAL Drive export (rclone lsjson JSONL first-class, Sheet/CSV fallback) — zero network from the sandbox; metadata-only at v0.1 (title/author/year from filename+export); dedup L1 md5 -> L2 ISBN/DOI -> L3 fuzzy work_key (flagged, never auto-merged); stage-never-commit; idempotent (match md5 -> file_id -> work_key, never renumber). (6) The `collection` facet is the seam + the single hard-stop; `unfiled` ships present so a bare 5k ingest never halts. Ships the /library driver at v0.1 (the bulk ingest IS the ask); Stage-B text extraction + external ISBN/DOI enrichment + content near-dup are a v0.2 additive pass that runs where the bytes are readable (not the sandbox). (7) The four cross-corpus disciplines the consuming domain adds (reliability, redistribution rule for excerpts, orphan-locator reconciliation) live in rasa.domain.proverbs, never here. contract_version stays 1.3.0 (authored to canon v1.4.0 rules, declaring the last LOCKED contract like the fleet; migration is a coordinated bin/lock-sequence).",
+    "identity": {
+      "one_liner": "the RasaOS module for cataloguing a large document library and minting the stable lib-NNNNNN ids the corpus cites",
+      "role": "module",
+      "subject": "document cataloguing (held works + the ids everything cites)",
+      "goal": "bring document cataloguing into a project as an installable RasaOS module — one light file per work, a lossless metadata-only ingest of a large Drive library, deterministic dedup, and a stable resolvable citation id (lib-NNNNNN) that sites, findings, and theories point at"
+    }
+  },
+  "element": {
+    "description": "Element-owned library files mirrored into the install target's .claude/ per canon ELEMENT_CONTRACT.md §7. Refreshed on Element upgrade. The collection seam and the live document corpus are NOT here — they are project-owned (see seed.files).",
+    "files": [
+      {
+        "from": "content/library-rules.md",
+        "to": ".claude/library-rules.md",
+        "policy": "file-replace",
+        "note": "The portable library spine: the file-per-work node (lib-NNNNNN, FRBR two-level with the locations block), id-block sharding, the metadata-only Drive-export ingest + L1-L3 dedup, idempotent re-run + merge-on-reimport, the citation contract (lib-NNNNNN decoupled from file_id; the locator grammar), the two-registries-bridged lib<->src model, the INDEX-as-dashboard convention, and the one collection hard-stop. Element-owned; refreshed on upgrade. References .claude/library-canon.md for the per-project collection facet; hardcodes none of it. Distinct filename (library-rules.md) so it never collides with research-rules.md / theory-rules.md / atlas-rules.md on co-mount."
+      },
+      {
+        "from": "content/library-template/",
+        "to": ".claude/library-template/",
+        "policy": "directory-mirror",
+        "note": "The single-file per-document skeleton (doc.md) that /library new instantiates into library/docs/<id-block>/lib-NNNNNN.md, with {{LIB_ID}}/{{TITLE}}/{{TYPE}}/{{TODAY}} placeholders. Element-owned; refreshed on upgrade."
+      },
+      {
+        "from": "content/skills/",
+        "to": ".claude/skills/",
+        "policy": "directory-mirror",
+        "note": "The /library driver skill AND its deterministic Python (skills/library/{lib,import,export}.py — stdlib only, zero-network; covered by this ancestor match), plus the inherited house skills /sync, /promote, /whoami (byte-identical to the sibling modules). Element-owned; refreshed on upgrade."
+      },
+      {
+        "from": "content/README.md",
+        "to": "content/README.md",
+        "policy": "opt-in",
+        "note": "Describes what this module ships and how it installs. Author-time doc; not installed into consumer projects."
+      },
+      {
+        "from": "content/BUILD_PLAN.md",
+        "to": "content/BUILD_PLAN.md",
+        "policy": "opt-in",
+        "note": "The v0.1.0 specification + design record (the two-registries-bridged lib<->src decision, the deferred catalog base, the file-per-work FRBR node, the Drive ingest + dedup, the citation contract, the locations engine extension, the version plan). Author-time doc; not installed into consumer projects."
+      }
+    ]
+  },
+  "seed": {
+    "description": "One-time, project-owned files copied at install only (skip-if-exists), per canon ELEMENT_CONTRACT.md §7. These belong to the consuming project after install and are never overwritten on Element upgrade — the collection seam and the live index.",
+    "files": [
+      {
+        "from": "seed/library-canon.md.template",
+        "to": ".claude/library-canon.md",
+        "policy": "skip-if-exists",
+        "note": "The per-project adapter seam — the controlled `collection` facet (the one thing that varies), the Drive `store` URL-template binding, and the `title_similarity` fuzzy-duplicate threshold (all three read by the v0.1 importer). Project-owned; /library index and export hard-stop on an in-use collection absent here. Ships `unfiled` present so a bare 5k ingest never halts, plus commented per-vertical examples, placeholder-free per the skip-if-exists policy gap."
+      },
+      {
+        "from": "seed/library/INDEX.md.template",
+        "to": "library/INDEX.md",
+        "policy": "skip-if-exists",
+        "note": "The library dashboard — counts + the collection facet table + a health block (staged collections, duplicate-candidates pending, locations missing a checksum, held-but-uncited). NOT a per-document table: the generated library/catalog.jsonl / bibliography.md are the real at-a-glance rollup. Project-owned; seeding this file also creates the library/ corpus root."
+      },
+      {
+        "from": "seed/rasa.lock.json.template",
+        "to": ".claude/rasa.lock.json",
+        "policy": "init-only-with-sha",
+        "note": "Stamped with the Element HEAD commit SHA at init time. Lockfile shape per canon Spec §6 (Connection Contract). When co-installed under a parent that also stamps a lockfile, the parent's is authoritative (single-writer-per-path, Lock L-004). Substitutes {{ELEMENT_NAME}}, {{ELEMENT_KIND}}, {{ELEMENT_VERSION}}, {{ELEMENT_REPO}}, {{ELEMENT_BRANCH}}, {{ELEMENT_SHA}}, {{TODAY}} via bin/init."
+      },
+      {
+        "from": "seed/rasa-deployment.md.template",
+        "to": ".claude/rasa-deployment.md",
+        "policy": "skip-if-exists",
+        "note": "The DEPLOYMENT identity layer (SA-025) — project-owned; what this project is, for whom, on what platform. bin/init generates the element layer (.claude/rasa-identity.md) from rasa.identity every install."
+      }
+    ]
+  },
+  "scaffold": {
+    "description": "Empty directories created at init by the declarative installer. The library/ root ships via the seeded INDEX.md; per-document files are created on demand by /library new or /library import. So this stays empty (bin/init does not implement scaffold.directories).",
+    "directories": []
+  }
+}

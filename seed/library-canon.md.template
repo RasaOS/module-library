@@ -1,0 +1,62 @@
+# Library Canon — project adapter seam
+
+This is the **one file `rasa.module.library` does not decide for you.** It holds
+what genuinely varies per project — the `collection` taxonomy and a few dedup/store
+knobs. It is **project-owned**: seeded once at install and never overwritten on
+Element upgrade. Fill it in.
+
+The portable discipline (the document node, the id scheme, the Drive ingest, the
+dedup + citation contract) lives in `.claude/library-rules.md` and refreshes on
+upgrade. `/library index` and `/library export` **hard-stop** if a document uses a
+`collection` not declared below — inventing a collection is the one inference the
+module refuses to make.
+
+---
+
+## 1. `library_root`
+
+Where document folders and `INDEX.md` live, relative to the project root.
+
+    library_root: library/
+
+<!-- Default `library/`. -->
+
+---
+
+## 2. `collections` — the shelving facet
+
+The controlled taxonomy of top-level shelves. One line per collection. A document's
+`collection:` must be one of these (export/index hard-stop otherwise). `unfiled`
+ships present so a bare bulk ingest never stages/halts — re-shelve later.
+
+    collections:
+      - unfiled                # the staged default; a fresh ingest lands here
+      # - philosophy-of-science
+      # - archaeology
+      # - primary-sources
+      # - reference
+
+<!-- Keep the list small and real — a facet is for grouping across the library, not
+     a per-book label (that is what `tags:` is for). Add a collection here BEFORE
+     assigning a document to it. Never recycle a collection name. -->
+
+---
+
+## 3. `store` — the location URL template (optional)
+
+How a `locations[].file_id` becomes a resolvable URL. The default matches Google
+Drive; override only if your documents live elsewhere.
+
+    store:
+      gdrive: "https://drive.google.com/file/d/{file_id}/view"
+      # local: "file://{path}"
+
+---
+
+## 4. `title_similarity` — the fuzzy-duplicate threshold (optional)
+
+    title_similarity: 0.90       # two folded titles matching ≥ this are flagged as a duplicate-candidate
+
+<!-- Lower it to catch more near-duplicates (more false positives to review); raise
+     it to flag only very close matches. Fuzzy matches are ALWAYS flagged for a
+     human, never auto-merged. (ISBNs are always normalized; there is no toggle.) -->
